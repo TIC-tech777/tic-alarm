@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TIC 알림</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#163a6e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="TIC 알림">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+  :root { --navy: #163a6e; --gold: #ffc83c; --bg: #f3f5f8; --line: #e1e5eb; --muted: #6b7380; --red: #d63b30; --green: #1f8a4c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+         background: var(--bg); color: #1b1f24; -webkit-text-size-adjust: 100%; }
+  header { background: var(--navy); color: #fff; padding: calc(env(safe-area-inset-top) + 14px) 16px 14px;
+           display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 2; }
+  header img { width: 32px; height: 32px; border-radius: 8px; }
+  header h1 { font-size: 19px; margin: 0; flex: 1; }
+  header .cnt { background: var(--red); color: #fff; border-radius: 12px; padding: 2px 9px; font-size: 14px; font-weight: 700; }
+  main { padding: 12px 12px calc(env(safe-area-inset-bottom) + 24px); max-width: 640px; margin: 0 auto; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+  .card h2 { font-size: 16px; margin: 0 0 8px; }
+  .muted { color: var(--muted); font-size: 14px; }
+  button, .btn { font: inherit; font-size: 16px; border-radius: 10px; border: 1px solid var(--line); background: #fff;
+                 padding: 11px 14px; color: inherit; text-decoration: none; display: inline-block; cursor: pointer; }
+  .primary { background: var(--navy); border-color: var(--navy); color: #fff; font-weight: 700; width: 100%; }
+  .ok { color: var(--green); font-weight: 700; }
+  ol { padding-left: 20px; margin: 6px 0; line-height: 1.7; }
+  .tools { display: flex; gap: 8px; justify-content: flex-end; margin: 4px 0 8px; }
+  .tools button { font-size: 14px; padding: 7px 10px; }
+  .item { display: block; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;
+          margin-bottom: 8px; color: inherit; text-decoration: none; position: relative; }
+  .item.unread { border-left: 5px solid var(--red); }
+  .item.unread .t { font-weight: 800; }
+  .item .t { font-size: 16px; }
+  .item .b { font-size: 14px; margin-top: 3px; white-space: pre-line; }
+  .item .m { font-size: 12px; color: var(--muted); margin-top: 5px; }
+  .item.done { opacity: .6; }
+  .tag { font-size: 12px; border-radius: 6px; padding: 1px 6px; margin-left: 4px; vertical-align: 1px; }
+  .tag.p { background: #fff1d6; color: #8a5a00; }
+  .tag.d { background: #e3f4ea; color: var(--green); }
+  .dot { position: absolute; right: 12px; top: 12px; width: 10px; height: 10px; border-radius: 50%; background: var(--red); }
+  .empty { text-align: center; color: var(--muted); padding: 30px 0; }
+  details summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <img src="icon-192.png" alt="">
+  <h1>TIC 알림</h1>
+  <span class="cnt" id="cnt" hidden></span>
+</header>
+<main>
+  <!-- 아이폰에서 아직 홈 화면에 안 넣었을 때 -->
+  <div class="card" id="addHome" hidden>
+    <h2>① 홈 화면에 추가해 주세요</h2>
+    <p class="muted">아이폰은 홈 화면에 넣은 앱에서만 알림을 받을 수 있습니다.</p>
+    <ol>
+      <li>사파리 아래쪽 <b>공유 버튼</b> (네모에 위 화살표)</li>
+      <li><b>홈 화면에 추가</b> → <b>추가</b></li>
+      <li>홈 화면에 생긴 <b>TIC 알림</b>을 열기</li>
+    </ol>
+  </div>
+
+  <div class="card" id="unsupported" hidden>
+    <h2>이 브라우저는 알림을 받을 수 없습니다</h2>
+    <p class="muted">아이폰은 iOS 16.4 이상 + 사파리, 안드로이드는 크롬에서 열어 주세요.</p>
+  </div>
+
+  <div class="card" id="setup" hidden>
+    <h2 id="setupTitle">② 알림 켜기</h2>
+    <p class="muted" id="setupText">버튼을 누르고 <b>허용</b>을 눌러 주세요.</p>
+    <button class="primary" id="btnOn">🔔 알림 켜기</button>
+  </div>
+
+  <div class="card" id="register" hidden>
+    <h2>③ MES에 내 이름 등록</h2>
+    <p class="muted"><b>회사 와이파이</b>에 연결한 상태에서 누르세요. 이름과 MES 비밀번호를 넣으면 끝입니다.</p>
+    <button class="primary" id="btnReg">MES에 등록하기</button>
+    <p class="muted" style="margin-top:8px">등록이 끝나면 테스트 알림이 옵니다.</p>
+  </div>
+
+  <div class="tools">
+    <button id="btnAll">모두 읽음</button>
+    <button id="btnClear">처리된 것 지우기</button>
+  </div>
+  <div id="list"></div>
+
+  <details class="card" style="margin-top:16px">
+    <summary>설정 · 도움말</summary>
+    <p class="muted">알림이 오면 소리·진동은 휴대폰 알림 설정을 따릅니다. 승인·반려될 때까지 평일 근무시간에 30분마다 다시 알립니다.</p>
+    <p class="muted">알림을 누르면 MES의 해당 구매요청이 열립니다 (회사 와이파이에서만 열림).</p>
+    <p class="muted" id="stateText"></p>
+    <button id="btnReReg">MES에 다시 등록 (휴대폰 바꿨을 때)</button>
+  </details>
+</main>
+
+<script src="config.js"></script>
+<script src="store.js"></script>
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+var standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+var canPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+var reg = null;
+
+function b64uToBytes(s) {
+  s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+  var raw = atob(s), out = new Uint8Array(raw.length);
+  for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
+function toB64u(str) { return btoa(unescape(encodeURIComponent(str))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+function esc(s) { return String(s || '').replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
+function when(s) {
+  if (!s) return '';
+  var d = new Date(s.replace(' ', 'T')); if (isNaN(d)) return s;
+  var t = d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2), now = new Date();
+  return d.toDateString() === now.toDateString() ? '오늘 ' + t : (d.getMonth() + 1) + '/' + d.getDate() + ' ' + t;
+}
+
+function render() {
+  return Store.all().then(function (xs) {
+    var order = {pending: 0, info: 1, done: 2};
+    xs.sort(function (a, b) {
+      if (a.unread !== b.unread) return a.unread ? -1 : 1;
+      if (order[a.status] !== order[b.status]) return order[a.status] - order[b.status];
+      return (b.at || '').localeCompare(a.at || '');
+    });
+    var n = xs.filter(function (x) { return x.unread; }).length;
+    $('cnt').hidden = !n; $('cnt').textContent = n;
+    document.title = n ? '(' + n + ') TIC 알림' : 'TIC 알림';
+    Store.badge(navigator);
+    if (!xs.length) { $('list').innerHTML = '<div class="empty">받은 알림이 없습니다</div>'; return; }
+    $('list').innerHTML = xs.map(function (x) {
+      var tag = x.status === 'pending' ? '<span class="tag p">승인 대기</span>' : x.status === 'done' ? '<span class="tag d">처리됨</span>' : '';
+      var sub = x.status === 'done' && x.doneTitle ? '<div class="b">' + esc(x.doneTitle) + ' · ' + esc(x.doneBody) + '</div>' : '';
+      return '<a class="item ' + (x.unread ? 'unread ' : '') + (x.status === 'done' ? 'done' : '') + '" href="#" data-id="' + esc(x.id) + '">' +
+        (x.unread ? '<span class="dot"></span>' : '') +
+        '<div class="t">' + esc(x.title) + tag + '</div><div class="b">' + esc(x.body) + '</div>' + sub +
+        '<div class="m">' + when(x.at) + (x.count > 1 ? ' · 알림 ' + x.count + '회' : '') + '</div></a>';
+    }).join('');
+  });
+}
+
+function openItem(id) {
+  return Store.get(id).then(function (x) {
+    return Store.markRead(id).then(render).then(function () {
+      if (x && x.url) location.href = x.url;
+    });
+  });
+}
+
+$('list').addEventListener('click', function (e) {
+  var a = e.target.closest('.item'); if (!a) return;
+  e.preventDefault(); openItem(a.dataset.id);
+});
+$('btnAll').onclick = function () { Store.markAllRead().then(render); };
+$('btnClear').onclick = function () { if (confirm('처리된 알림을 목록에서 지울까요?')) Store.clearDone().then(render); };
+
+function subscribe() {
+  return Notification.requestPermission().then(function (p) {
+    if (p !== 'granted') throw new Error('denied');
+    return reg.pushManager.getSubscription();
+  }).then(function (s) {
+    return s || reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64uToBytes(TIC.VAPID_PUBLIC_KEY)});
+  });
+}
+function goRegister() {
+  reg.pushManager.getSubscription().then(function (s) {
+    if (!s) { alert('먼저 [알림 켜기]를 눌러 주세요.'); return; }
+    try { localStorage.setItem('tic-reg-sent', s.endpoint); } catch (e) {}
+    location.href = TIC.MES_URL + '/push/register#' + toB64u(JSON.stringify(s.toJSON()));
+  });
+}
+$('btnOn').onclick = function () {
+  $('btnOn').disabled = true;
+  subscribe().then(function () { refreshState(); })
+    .catch(function (e) {
+      $('btnOn').disabled = false;
+      alert(e.message === 'denied'
+        ? '알림이 꺼져 있습니다. 휴대폰 설정 → 알림 → TIC 알림 에서 허용해 주세요.'
+        : '알림을 켜지 못했습니다: ' + e.message);
+    });
+};
+$('btnReg').onclick = goRegister;
+$('btnReReg').onclick = goRegister;
+
+function refreshState() {
+  $('addHome').hidden = !(isIOS && !standalone);
+  if (!canPush) { $('unsupported').hidden = isIOS && !standalone; $('setup').hidden = true; $('register').hidden = true; return Promise.resolve(); }
+  if (!reg) return Promise.resolve();
+  return reg.pushManager.getSubscription().then(function (s) {
+    var perm = Notification.permission, sent = null;
+    try { sent = localStorage.getItem('tic-reg-sent'); } catch (e) {}
+    $('setup').hidden = !!(s && perm === 'granted');
+    if (perm === 'denied') { $('setupTitle').textContent = '알림이 꺼져 있습니다'; $('setupText').innerHTML = '휴대폰 <b>설정 → 알림 → TIC 알림</b>에서 허용한 뒤 다시 열어 주세요.'; }
+    $('btnOn').hidden = perm === 'denied';
+    $('register').hidden = !(s && perm === 'granted' && sent !== s.endpoint);
+    $('stateText').textContent = s ? ('알림 켜짐' + (sent === s.endpoint ? ' · MES 등록 요청함' : ' · MES 등록 필요')) : '알림 꺼짐';
+  });
+}
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').then(function () { return navigator.serviceWorker.ready; })
+    .then(function (r) { reg = r; return refreshState(); });
+  navigator.serviceWorker.addEventListener('message', function (e) { if (e.data && e.data.type === 'refresh') render(); });
+}
+document.addEventListener('visibilitychange', function () { if (!document.hidden) { render(); refreshState(); } });
+
+// 알림을 눌러서 열렸으면 바로 MES 해당 화면으로
+var openId = new URLSearchParams(location.search).get('open');
+if (openId) { history.replaceState(null, '', './'); openItem(openId); }
+render(); refreshState();
+</script>
+</body>
+</html>
